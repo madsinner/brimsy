@@ -7186,7 +7186,7 @@ fn geom_for_mode(m: &Mode, st: &AppState, lifted: bool) -> Geom {
                 // canción: el notch crece lo que ocupan.
                 Geom::new(
                     activities::closed_width(st.closed_text_w, activities::closed_side(st))
-                        + activities::closed_agents_w(st),
+                        + activities::closed_extra_w(st),
                     30.0,
                     14.0,
                 )

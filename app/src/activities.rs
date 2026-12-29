@@ -707,8 +707,7 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
     // La hora (o la fecha y la hora, D126) o, con `closed_music`, lo que
     // suena en dos líneas: el título arriba y el artista debajo.
     let side = closed_side(st);
-    let crowd_w = closed_agents_w(st);
-    let box_w = (body.w - 2.0 * side - crowd_w).max(0.0);
+    let box_w = (body.w - 2.0 * side - closed_extra_w(st)).max(0.0);
     let count = st.closed_count();
     match (closed_song(st), count) {
         (Some((title, artist)), None) => {
@@ -744,16 +743,18 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
     // un poco; si no hay ninguno, en su sitio.
     let dots = st.settings.in_use_dot && st.in_use.any();
     let crowd_here = !st.crowd.is_empty();
-    let like = closed_like(st) && !crowd_here;
-    let bars = closed_bars(st).filter(|_| !crowd_here && !like).map(|m| m.is_playing());
+    let agents_w = closed_agents_w(st);
+    let like = closed_like(st);
+    let bars = closed_bars(st).filter(|_| !like).map(|m| m.is_playing());
     let up = if dots && (bars.is_some() || like || st.settings.dnd) { 3.0 } else { 0.0 };
+    // El corazón va primero (a la izquierda) y las mascotas a su derecha.
     if like {
         like_button(ui, st, body, cy - up);
     } else if let Some(playing) = bars {
-        draw_equalizer(ui, Point::new(body.right() - DOTS_X, cy - up), playing, st.now);
+        draw_equalizer(ui, Point::new(body.right() - agents_w - DOTS_X, cy - up), playing, st.now);
     }
     if st.settings.dnd {
-        let x = if bars.is_some() || like { 19.0 + CLOSED_MOON } else { 19.0 };
+        let x = agents_w + if bars.is_some() || like { 19.0 + CLOSED_MOON } else { 19.0 };
         let r = Rect::from_center(Point::new(body.right() - x, cy - up), 12.0, 12.0);
         ui.c.icon(Icon::MoonFill, r, palette::TEXT_DIM);
     }
@@ -786,6 +787,15 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
             ui.request_live();
         }
     }
+}
+
+/// Lo que ocupa el corazón en el notch cerrado (y su hueco con lo de al lado).
+const CLOSED_LIKE_W: f32 = 22.0;
+const CLOSED_LIKE_GAP: f32 = 2.0;
+
+/// Lo que hay que apartar a la derecha para el corazón y los ayudantes.
+pub fn closed_extra_w(st: &AppState) -> f32 {
+    closed_agents_w(st) + if closed_like(st) { CLOSED_LIKE_W + CLOSED_LIKE_GAP } else { 0.0 }
 }
 
 /// Lo que hay que apartar a la derecha para los ayudantes que trabajan.
@@ -839,12 +849,14 @@ pub fn like_id() -> crate::ui::WidgetId {
     wid("closed.like")
 }
 
-/// Dónde se pulsa el corazón: a la derecha, donde iría el ecualizador.
+/// Dónde se pulsa el corazón: a la derecha, y con sitio para las mascotas a su
+/// derecha.
 pub fn like_zone(st: &AppState, body: Rect) -> Option<Rect> {
-    if !closed_like(st) || !st.crowd.is_empty() {
+    if !closed_like(st) {
         return None;
     }
-    Some(Rect::from_center(Point::new(body.right() - DOTS_X, body.center().y), 22.0, 22.0))
+    let c = Point::new(body.right() - closed_agents_w(st) - DOTS_X, body.center().y);
+    Some(Rect::from_center(c, 22.0, 22.0))
 }
 
 /// El corazón, lleno mientras dura el aviso de que se le ha dado.
@@ -853,11 +865,10 @@ fn like_button(ui: &mut Ui, st: &mut AppState, body: Rect, cy: f32) {
     let pressed = ui.button(like_id(), r).clicked;
     let full = st.spotify.liked == Some(true)
         || st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
-    let glyph = if full { "\u{2665}" } else { "\u{2661}" };
+    let icon = if full { Icon::HeartFill } else { Icon::Heart };
     let color = if full { palette::RED } else { palette::TEXT_DIM };
-    let style = TextStyle::new(13.0).color(color).center();
-    let at = Rect::from_center(Point::new(r.center().x, cy), r.w, 16.0);
-    ui.c.text(glyph, at, &style);
+    let at = Rect::from_center(Point::new(r.center().x, cy), 13.0, 13.0);
+    ui.c.icon(icon, at, color);
     if pressed {
         st.cmd(Command::LikeTrack);
     }

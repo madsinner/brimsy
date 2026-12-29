@@ -50,6 +50,8 @@ pub struct Layout {
     pub play: Rect,
     pub next: Rect,
     pub lyrics_btn: Rect,
+    /// El corazón de "Me gusta" (solo con Spotify): a la derecha de siguiente.
+    pub like_btn: Rect,
     pub volume_btn: Rect,
     pub volume_slider: Rect,
     /// Solo con un vídeo (vacíos con música): −10 s, +10 s e ir a su ventana.
@@ -100,6 +102,7 @@ pub fn song_layout(body: Rect, duration_s: f64) -> Layout {
         play,
         next: Rect::new(play.right() + BTN_GAP, play.y, SONG_SKIP_W, SONG_BTN),
         lyrics_btn,
+        like_btn: Rect::new(play.right() + BTN_GAP + SONG_SKIP_W + BTN_GAP, play.y, SONG_BTN, SONG_BTN),
         player_btn: lyrics_btn.offset(SONG_BTN + BTN_GAP, 0.0),
         volume_btn,
         volume_slider: Rect::new(volume_btn.x - BTN_GAP - VOLUME_W, btn_y - 7.0, VOLUME_W, 14.0),
@@ -156,12 +159,19 @@ pub fn layout(body: Rect, lyrics_mode: bool) -> Layout {
         play,
         next,
         lyrics_btn: square_at(x0 + 53.0, btn_y, BTN),
+        like_btn: Rect::new(next.right() + BTN_GAP, play.y, BTN, BTN),
         volume_btn,
         volume_slider,
         back: Rect::new(0.0, 0.0, 0.0, 0.0),
         forward: Rect::new(0.0, 0.0, 0.0, 0.0),
         open_btn: Rect::new(0.0, 0.0, 0.0, 0.0),
-        player_btn: Rect::new(next.right() + BTN_GAP, play.y, BTN, BTN),
+        // En modo Letras no cabe otro botón a la derecha de siguiente: el de
+        // los reproductores va al principio de la fila, como en Música.
+        player_btn: if lyrics_mode {
+            Rect::new(x0 + 12.0, play.y, BTN, BTN)
+        } else {
+            Rect::new(next.right() + BTN_GAP + BTN + BTN_GAP, play.y, BTN, BTN)
+        },
     }
 }
 
@@ -181,6 +191,7 @@ pub fn video_layout(body: Rect) -> Layout {
         artist: text(l.artist),
         prev: Rect::new(back.x - BTN_GAP - SKIP_W, back.y, SKIP_W, BTN),
         next,
+        like_btn: Rect::new(0.0, 0.0, 0.0, 0.0),
         // En medio del hueco que queda hasta el altavoz.
         player_btn: square_at((next.right() + l.volume_btn.x) / 2.0, next.center().y, BTN),
         back,

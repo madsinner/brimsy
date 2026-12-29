@@ -124,6 +124,9 @@ pub enum Icon {
     TextScan,
     /// Una caja con su tapa: un zip.
     Zip,
+    /// El corazón de "Me gusta": contorno y lleno.
+    Heart,
+    HeartFill,
 }
 
 pub struct Part {
@@ -139,6 +142,7 @@ const fn f(d: &'static str) -> Part {
     Part { d, fill: true }
 }
 
+const HEART: &str = "M12 20.5S3.5 15.2 3.5 9.2A4.7 4.7 0 0 1 12 6.4a4.7 4.7 0 0 1 8.5 2.8c0 6-8.5 11.3-8.5 11.3z";
 const CIRCLE_9: &str = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0";
 const MIC: &str = "M12 3a3 3 0 0 0-3 3v5.5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z";
 const SPEAKER: &str = "M4 9.5h3l4.5-4v13L7 14.5H4z";
@@ -389,6 +393,8 @@ pub fn parts(icon: Icon) -> &'static [Part] {
             s("M13.6 7.1l3.3 3.3"),
         ],
         Moon => p![s("M20 14.3A8.4 8.4 0 0 1 9.7 4a8.4 8.4 0 1 0 10.3 10.3z")],
+        Heart => p![s(HEART)],
+        HeartFill => p![f(HEART)],
         MoonFill => p![f("M20 14.3A8.4 8.4 0 0 1 9.7 4a8.4 8.4 0 1 0 10.3 10.3z")],
         Info => p![
             s("M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0"),
@@ -488,6 +494,8 @@ mod tests {
         Icon::Info,
         Icon::Sparkle,
         Icon::TextScan,
+        Icon::Heart,
+        Icon::HeartFill,
     ];
 
     #[test]
