@@ -1987,6 +1987,8 @@ impl App {
                     let _ = KillTimer(self.hwnd, TIMER_SERVICES);
                 }
                 services::keys::set_aside_keys(self.st.settings.aside.keys());
+                services::keys::set_media_keys(self.st.settings.media_keys);
+                services::spotify::ensure_launch_patch(self.st.settings.spotify_launch);
                 self.sync_mic();
                 self.sync_windows(None);
                 if self.services.is_none() {
@@ -2371,6 +2373,12 @@ impl App {
                 self.check_rest();
             }
             AppEvent::MediaArt { track_key, art } => state::apply_art(&mut self.st, &track_key, art),
+            AppEvent::Spotify(s) => {
+                if self.st.spotify != s {
+                    self.st.spotify = s;
+                    self.request_frame();
+                }
+            }
             AppEvent::Lyrics { track_key, result } => state::apply_lyrics(&mut self.st, &track_key, result),
             AppEvent::Downloaded(paths) => self.add_downloads(paths),
             AppEvent::Zipped(path) => self.zipped(path),
@@ -3488,9 +3496,9 @@ impl App {
             self.st.media.is_some(),
             self.peek.as_ref(),
             self.hud.as_ref(),
-            self.st.mascot.is_some()
-                || self.st.visits.showing().is_some()
-                || (!self.st.crowd.is_empty() && self.st.media.is_none()),
+            // Con la música en el notch cerrado, los ayudantes van a su lado:
+            // no se le pone delante la mascota sola ni el modo de reposo.
+            !self.st.media.is_some() && (self.st.mascot.is_some() || self.st.visits.showing().is_some() || !self.st.crowd.is_empty()),
         )
     }
 
@@ -4759,6 +4767,7 @@ impl App {
             }
             Action::Aside => self.toggle_aside_lock(),
             Action::Mic => self.press_mic(),
+            Action::Like => self.like_track(),
             Action::Minimal => self.set_minimal(!self.st.settings.minimal, "hotkey"),
             Action::Settings => self.open_settings(),
             Action::Close => self.collapse(),
@@ -4842,13 +4851,25 @@ impl App {
     /// Le da al corazón a lo que suena. Spotify solo lo hace con su atajo
     /// (Alt+Mayús+B), así que se le trae al frente un instante y se devuelve el
     /// foco a quien lo tuviera.
+    /// Le da al corazón a lo que suena. Si es Spotify y está su puerto de
+    /// depuración, se le pregunta a la página y se le manda su propio atajo
+    /// (Alt+Mayús+B) por ahí; si no, se le trae al frente y se le manda el
+    /// atajo al sistema.
     fn like_track(&mut self) {
         let Some(m) = self.st.media.as_ref().filter(|m| !m.is_video()) else {
             return;
         };
-        let (app_id, title, key) = (m.app_id.clone(), m.title.clone(), m.track_key.clone());
+        let key = m.track_key.clone();
+        let spotify = m.app_name.eq_ignore_ascii_case("spotify");
+        let (app_id, title) = (m.app_id.clone(), m.title.clone());
         self.st.liked = Some((key, clock::mono() + 2.5));
         if self.simulate {
+            return;
+        }
+        if spotify && self.st.settings.spotify_cdp {
+            // Lo que se cree ahora se ve ya; el estado de verdad llega del hilo.
+            self.st.spotify.liked = Some(!self.st.spotify.liked.unwrap_or(false));
+            crate::services::spotify::toggle_like(self.sink.clone());
             return;
         }
         let prev = unsafe { GetForegroundWindow() };
@@ -5706,6 +5727,7 @@ impl App {
             self.rest_after = new.mascot_after_s as f64;
         }
         services::keys::set_aside_keys(new.aside.keys());
+        services::keys::set_media_keys(new.media_keys);
         // Sin nada con que soltarlo, no se queda fijado.
         if self.aside.locked() && new.aside.lock_button() == 0 && new.shortcuts.get(Action::Aside).is_none() {
             self.toggle_aside_lock();
@@ -5730,6 +5752,9 @@ impl App {
         }
         if new.lyrics_mode && (!old.lyrics_mode || !old.lyrics_online) {
             self.request_lyrics();
+        }
+        if old.spotify_launch != new.spotify_launch {
+            services::spotify::patch_launch(new.spotify_launch);
         }
         if old.hide_fullscreen != new.hide_fullscreen {
             if new.hide_fullscreen {
@@ -7159,8 +7184,12 @@ fn geom_for_mode(m: &Mode, st: &AppState, lifted: bool) -> Geom {
                 // el cerrado (D126, D128); la mascota no.
                 // Con ayudantes trabajando, su fila va a la derecha de la
                 // canción: el notch crece lo que ocupan.
-                let crowd = if st.crowd.is_empty() { 0.0 } else { st.crowd.width() + 10.0 };
-                Geom::new(activities::closed_width(st.closed_text_w, activities::closed_side(st)) + crowd, 30.0, 14.0)
+                Geom::new(
+                    activities::closed_width(st.closed_text_w, activities::closed_side(st))
+                        + activities::closed_agents_w(st),
+                    30.0,
+                    14.0,
+                )
             } else {
                 // Con una mascota por ayudante, lo que ocupen.
                 let w = if st.visits.showing().is_some() { 150.0 } else { st.crowd.width() };

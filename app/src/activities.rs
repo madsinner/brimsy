@@ -707,7 +707,7 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
     // La hora (o la fecha y la hora, D126) o, con `closed_music`, lo que
     // suena en dos líneas: el título arriba y el artista debajo.
     let side = closed_side(st);
-    let crowd_w = if st.crowd.is_empty() { 0.0 } else { st.crowd.width() + CLOSED_CROWD_GAP };
+    let crowd_w = closed_agents_w(st);
     let box_w = (body.w - 2.0 * side - crowd_w).max(0.0);
     let count = st.closed_count();
     match (closed_song(st), count) {
@@ -767,8 +767,41 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
     if crowd_here {
         let w = st.crowd.width();
         crate::crowd::draw(ui, st, body.offset(body.w / 2.0 - w / 2.0 - CLOSED_CROWD_GAP / 2.0, 0.0));
+    } else if let Some(v) = st.visits.showing() {
+        // Una sola mascota (cuando no van todas juntas): en su hueco, a la
+        // derecha, con lo que esté haciendo.
+        let now = crate::clock::mono();
+        let pose = v.pose(now, st.mascot_look);
+        let r = Rect::new(
+            body.right() - CLOSED_VISIT_W - CLOSED_CROWD_GAP / 2.0,
+            body.y,
+            CLOSED_VISIT_W,
+            body.h,
+        );
+        crate::mascot::draw_mascot(ui, r, pose);
+        crate::acting::draw_visit_prop(ui, st, r, &v, &pose);
+        if v.stays() && !v.changing(now) && pose.hidden == 0.0 {
+            ui.request_live_fps(notchi_core::visit::STAY_FPS);
+        } else {
+            ui.request_live();
+        }
     }
 }
+
+/// Lo que hay que apartar a la derecha para los ayudantes que trabajan.
+pub fn closed_agents_w(st: &AppState) -> f32 {
+    if !st.crowd.is_empty() {
+        st.crowd.width() + CLOSED_CROWD_GAP
+    } else if st.visits.showing().is_some() {
+        CLOSED_VISIT_W + CLOSED_CROWD_GAP
+    } else {
+        0.0
+    }
+}
+
+/// El hueco de una sola mascota de ayudante en el notch cerrado.
+const CLOSED_VISIT_W: f32 = 80.0;
+
 /// Dónde se pulsa el del micrófono en un notch de cuerpo `body`. Sale de la
 /// forma del cerrado en reposo y no de `body`: ni crecer bajo el puntero ni el
 /// HUD que contesta lo mueven, y otro clic en el mismo punto lo deshace. Por
@@ -818,7 +851,8 @@ pub fn like_zone(st: &AppState, body: Rect) -> Option<Rect> {
 fn like_button(ui: &mut Ui, st: &mut AppState, body: Rect, cy: f32) {
     let Some(r) = like_zone(st, body) else { return };
     let pressed = ui.button(like_id(), r).clicked;
-    let full = st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
+    let full = st.spotify.liked == Some(true)
+        || st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
     let glyph = if full { "\u{2665}" } else { "\u{2661}" };
     let color = if full { palette::RED } else { palette::TEXT_DIM };
     let style = TextStyle::new(13.0).color(color).center();

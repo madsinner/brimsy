@@ -1229,6 +1229,17 @@ pub struct Settings {
     /// La miniatura del vídeo que suena en el notch cerrado (D161).
     #[serde(deserialize_with = "or_bool::<_, true>")]
     pub video_thumb: bool,
+    /// Preguntar a Spotify por su puerto de depuración: el corazón de "Me
+    /// gusta" y su estado real.
+    #[serde(deserialize_with = "or_bool::<_, true>")]
+    pub spotify_cdp: bool,
+    /// Llevar el puerto de depuración al arranque con Windows y a los accesos
+    /// directos de Spotify.
+    #[serde(deserialize_with = "or_bool::<_, false>")]
+    pub spotify_launch: bool,
+    /// Pasarle las teclas multimedia a Spotify aunque no tenga el foco.
+    #[serde(deserialize_with = "or_bool::<_, true>")]
+    pub media_keys: bool,
     /// La carátula de la canción que suena, en el sitio de la batería del
     /// notch cerrado, como la miniatura de un vídeo.
     #[serde(deserialize_with = "or_bool::<_, true>")]
@@ -1403,6 +1414,9 @@ impl Default for Settings {
             claude_limits: false,
             custom_helpers: Vec::new(),
             video_thumb: true,
+            spotify_cdp: true,
+            spotify_launch: false,
+            media_keys: true,
             closed_cover: true,
             closed_music: true,
             closed_battery: ClosedBattery::Always,
@@ -1479,11 +1493,14 @@ pub struct ServiceNeeds {
     pub devices: bool,
     /// El oyente del portapapeles (`AddClipboardFormatListener`, D142).
     pub clipboard: bool,
+    /// Preguntar a Spotify por su puerto de depuración.
+    pub spotify: bool,
 }
 
 pub fn needs(s: &Settings) -> ServiceNeeds {
     ServiceNeeds {
         media: s.pages.music || s.equalizer || s.closed_cover || s.closed_music,
+        spotify: s.spotify_cdp,
         audio: s.huds.volume || s.pages.music || s.taskbar_row,
         lyrics: s.pages.music && s.lyrics_online,
         bluetooth: s.notices.gear != GearNews::Off || s.devices.enabled,
@@ -2052,6 +2069,7 @@ b	c"
             keys: true,
             devices: false,
             clipboard: true,
+            spotify: true,
         };
         assert_eq!(needs(&Settings::default()), all);
         let mut s = Settings::default();

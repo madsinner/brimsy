@@ -105,6 +105,12 @@ pub(super) fn shortcuts(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Setti
                 t!("Nueva tarea", "New task"),
                 Some(t!("Abre Tareas, listo para escribir", "Opens Tasks, ready to type")),
             ),
+            (
+                Action::Like,
+                Icon::Sparkle,
+                t!("Me gusta la canción", "Like the song"),
+                Some(t!("Le da al corazón en Spotify", "Gives the heart on Spotify")),
+            ),
         ],
     );
     p.note(

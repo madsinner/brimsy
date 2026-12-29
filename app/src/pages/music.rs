@@ -215,7 +215,8 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect, lyrics_mode: bool) {
     if !video && m.app_name.eq_ignore_ascii_case("spotify") {
         let r = Rect::from_center(Point::new(l.art.right() - 13.0, l.art.y + 13.0), 24.0, 24.0);
         let pressed = ui.button(wid("music.like"), r).clicked;
-        let full = st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
+        let full = st.spotify.liked == Some(true)
+            || st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
         ui.c.fill_rrect(r, r.h / 2.0, palette::SURFACE);
         let color = if full { palette::RED } else { palette::TEXT };
         let style = TextStyle::new(13.0).color(color).center();

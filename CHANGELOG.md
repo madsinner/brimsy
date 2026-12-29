@@ -5,6 +5,8 @@ What changed for the people who use Brimsy. The newest version is on top.
 ## Unreleased
 
 ### New
+- **Spotify, from the inside.** With the debugging port on, Brimsy reads the real Like state from Spotify and gives the heart on click (or with the Ctrl+Alt+Z shortcut); it can open Spotify with the port and write it into Spotify's startup and shortcuts; the media keys go to Spotify even when it is not focused. The Spotify section of Settings → Music has the switches.
+- **Lyrics that are there are found.** Brimsy asks LRCLIB without the length as a last resort, searches by free text, and shows synced lyrics when the recording is up to 20 s longer or shorter.
 - **The closed notch shows what plays.** With the song cover on, a playing song's cover takes the battery's place, and with the song title on, its title and artist take the place of the clock or the date. Both are switches under *Settings → Music → Closed notch*.
 
 ### Better

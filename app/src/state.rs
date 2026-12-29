@@ -264,6 +264,7 @@ pub fn apply_media(st: &mut AppState, session: Option<MediaSession>) -> bool {
     }
     if changed {
         st.lyrics = LyricsState::default();
+        st.spotify = Default::default();
     }
     changed
 }
@@ -331,6 +332,8 @@ pub struct AppState {
     /// La canción a la que se le acaba de dar al corazón, y hasta cuándo se ve
     /// lleno (`clock::mono`).
     pub liked: Option<(String, f64)>,
+    /// Lo que Spotify dice de la canción que suena: si está en "Me gusta".
+    pub spotify: crate::services::spotify::State,
     /// Lo que llevan gastado los ayudantes de IA, de la última vez que se miró
     /// su página.
     pub usage: Vec<(notchi_core::agent_hooks::Helper, notchi_core::usage::Usage)>,
@@ -515,6 +518,7 @@ impl AppState {
             store_rev: 0,
             closed_text_w: 0.0,
             liked: None,
+            spotify: Default::default(),
             usage: Vec::new(),
             doors: Default::default(),
             rusty_battery: None,

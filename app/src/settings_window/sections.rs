@@ -2061,6 +2061,62 @@ fn music(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
         )),
         &mut s.closed_music,
     );
+    p.header(ui, ctl, t!("Spotify", "Spotify"));
+    let rows = p.card(ui, ctl, &[RowKind::TwoLine; 4]);
+    switch_row(
+        ui,
+        ctl,
+        rows[0],
+        "set.spotify_cdp",
+        None,
+        t!("Datos de Spotify", "Spotify data"),
+        Some(t!(
+            "El corazón de «Me gusta», por el puerto de depuración",
+            "The Like heart, through the debugging port"
+        )),
+        &mut s.spotify_cdp,
+    );
+    switch_row(
+        ui,
+        ctl,
+        rows[1],
+        "set.spotify_launch",
+        None,
+        t!("Puerto en el arranque y los accesos", "Port in startup and shortcuts"),
+        Some(t!(
+            "Añade --remote-debugging-port=9222 al inicio de Spotify",
+            "Adds --remote-debugging-port=9222 to Spotify's startup"
+        )),
+        &mut s.spotify_launch,
+    );
+    switch_row(
+        ui,
+        ctl,
+        rows[2],
+        "set.media_keys",
+        None,
+        t!("Teclas multimedia", "Media keys"),
+        Some(t!(
+            "Las teclas de play, pausa y salto van a Spotify aunque no tenga el foco",
+            "Play, pause and skip keys go to Spotify even when it is not focused"
+        )),
+        &mut s.media_keys,
+    );
+    let slot = row(
+        ui,
+        rows[3],
+        None,
+        t!("Arrancar Spotify", "Start Spotify"),
+        Some(t!(
+            "Lo cierra y lo abre con el puerto de depuración",
+            "Closes it and opens it with the debugging port"
+        )),
+        LINK_W,
+        ctl.c(),
+    );
+    if link_button(ui, ctl, wid("set.spotify_restart"), slot, t!("Arrancar", "Start")) {
+        crate::services::spotify::restart_with_debug();
+    }
 }
 
 fn pomodoro(ui: &mut Ui, ctl: &mut Ctl, p: &mut Panel, s: &mut Settings) {
