@@ -685,7 +685,7 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
         return;
     }
     let cy = body.center().y;
-    match closed_video(st) {
+    match closed_thumb(st) {
         Some(m) => {
             let r = Rect::new(body.x + 10.0, cy - CLOSED_THUMB.1 / 2.0, CLOSED_THUMB.0, CLOSED_THUMB.1);
             match &m.art {
@@ -704,7 +704,8 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
             }
         }
     }
-    // La hora (o la fecha y la hora, D126) entre la pila y el ecualizador.
+    // La hora (o la fecha y la hora, D126) o, con `closed_music`, lo que
+    // suena, entre la pila y el ecualizador.
     let text = closed_label(st);
     let side = closed_side(st);
     let box_w = (body.w - 2.0 * side).max(0.0);
@@ -825,13 +826,18 @@ const CLOSED_MOON: f32 = 17.0;
 /// El ancho de siempre del notch cerrado.
 pub const CLOSED_W: f32 = 150.0;
 
-/// El vídeo cuya miniatura enseña el notch cerrado, si su ajuste la deja
-/// (D161). Entre un vídeo y el siguiente se
-/// guarda el sitio, para que el notch no encoja y crezca.
-fn closed_video(st: &AppState) -> Option<&crate::state::MediaSession> {
-    st.media
-        .as_ref()
-        .filter(|m| st.settings.video_thumb && m.is_video() && (m.art.is_some() || m.video_pending))
+/// Lo que va en el sitio de la batería del notch cerrado: la miniatura del
+/// vídeo (D161, si su ajuste la deja) o la carátula de la canción que suena.
+/// Entre un vídeo y el siguiente se guarda el sitio, para que el notch no
+/// encoja y crezca.
+fn closed_thumb(st: &AppState) -> Option<&crate::state::MediaSession> {
+    st.media.as_ref().filter(|m| {
+        if m.is_video() {
+            st.settings.video_thumb && (m.art.is_some() || m.video_pending)
+        } else {
+            st.settings.closed_cover && m.art.is_some() && !m.untitled
+        }
+    })
 }
 
 /// Lo que mide la batería del notch cerrado, si la enseña.
@@ -848,7 +854,7 @@ fn closed_bars(st: &AppState) -> Option<&crate::state::MediaSession> {
 /// Lo que se reserva a cada lado del texto del notch cerrado: lo mismo en los
 /// dos, para que quede en el centro.
 pub fn closed_side(st: &AppState) -> f32 {
-    let left = match closed_video(st) {
+    let left = match closed_thumb(st) {
         Some(_) => CLOSED_VIDEO_SIDE,
         None => closed_battery(st).map_or(CLOSED_SIDE, |w| CLOSED_BATTERY_X + w + CLOSED_BATTERY_GAP),
     };
@@ -856,14 +862,53 @@ pub fn closed_side(st: &AppState) -> f32 {
     left.max(if moon { CLOSED_SIDE + CLOSED_MOON } else { CLOSED_SIDE })
 }
 
-/// El texto del notch cerrado: la hora o, con `clock_date`, la fecha y la hora.
+/// El texto del notch cerrado: lo que suena (con `closed_music`) o la hora o,
+/// con `clock_date`, la fecha y la hora.
 pub fn closed_label(st: &AppState) -> String {
+    if let Some(song) = closed_song(st) {
+        return song;
+    }
     let time = winfmt::time_short(&st.local, st.settings.time_format);
     if st.settings.clock_date {
         format!("{} · {time}", winfmt::date_long(&st.local, st.settings.date_format))
     } else {
         time
     }
+}
+
+/// Lo más que se lee de una canción en el notch cerrado: más ancho no cabe.
+const CLOSED_SONG_MAX: usize = 26;
+
+/// "Título · artista" de lo que suena, si el notch cerrado lo enseña.
+fn closed_song(st: &AppState) -> Option<String> {
+    if !st.settings.closed_music {
+        return None;
+    }
+    let m = st.media.as_ref().filter(|m| !m.is_video() && !m.untitled)?;
+    let title = m.title.trim();
+    if title.is_empty() {
+        return None;
+    }
+    let artist = m.artist.trim();
+    let full = if artist.is_empty() {
+        title.to_string()
+    } else {
+        format!("{title} · {artist}")
+    };
+    Some(shorten(&full, CLOSED_SONG_MAX))
+}
+
+/// `s` en una línea, cortada por palabras y con puntos suspensivos si no cabe.
+fn shorten(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
+    if let Some(cut) = out.rfind(' ') {
+        out.truncate(cut);
+    }
+    out.push('…');
+    out
 }
 
 /// La cuenta del notch cerrado: su icono, lo que hay de él a ella, y lo que
@@ -943,13 +988,35 @@ mod tests {
         play(r#"{"media":{"title":"Un vídeo","video":true}}"#, &mut st);
         assert_eq!(closed_side(&st), CLOSED_SIDE, "sin miniatura, la pila");
         play(r#"{"media":{"title":"Canción","art":"square"}}"#, &mut st);
-        assert_eq!(closed_side(&st), CLOSED_SIDE, "una canción, como siempre");
+        assert_eq!(closed_side(&st), CLOSED_VIDEO_SIDE, "la carátula de la canción");
+        st.settings.closed_cover = false;
+        assert_eq!(closed_side(&st), CLOSED_SIDE, "apagada, la pila");
+        st.settings.closed_cover = true;
         st.settings.dnd = true;
         assert_eq!(closed_side(&st), CLOSED_SIDE, "sin ecualizador, la luna va en su sitio");
         st.settings.equalizer = true;
         assert_eq!(closed_side(&st), CLOSED_SIDE + CLOSED_MOON);
         st.in_use.camera.push("Camera".into());
         assert_eq!(closed_side(&st), CLOSED_SIDE + CLOSED_MOON, "los puntos van debajo");
+    }
+
+    #[test]
+    fn the_closed_notch_shows_what_plays_instead_of_the_clock() {
+        let mut st = AppState::new(Default::default(), Default::default());
+        let clock = closed_label(&st);
+        let play = |json: &str, st: &mut AppState| match crate::sim::parse(json) {
+            Some(crate::events::AppEvent::Media(m)) => st.media = m,
+            other => panic!("{other:?}"),
+        };
+        play(r#"{"media":{"title":"Canción","artist":"Artista","art":"square"}}"#, &mut st);
+        assert_eq!(closed_label(&st), "Canción · Artista");
+        st.settings.closed_music = false;
+        assert_eq!(closed_label(&st), clock, "apagado, la hora");
+        st.settings.closed_music = true;
+        play(r#"{"media":{"title":"Un título larguísimo que no cabe","artist":"Alguien"}}"#, &mut st);
+        let long = closed_label(&st);
+        assert!(long.chars().count() <= CLOSED_SONG_MAX, "{long}");
+        assert!(long.ends_with('…'), "{long}");
     }
 
     #[test]
