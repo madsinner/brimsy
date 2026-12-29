@@ -328,6 +328,9 @@ pub struct AppState {
     /// Lo que mide el texto del notch cerrado con la fecha (D126): lo apunta
     /// el dibujo y lo usa la geometría del frame siguiente.
     pub closed_text_w: f32,
+    /// La canción a la que se le acaba de dar al corazón, y hasta cuándo se ve
+    /// lleno (`clock::mono`).
+    pub liked: Option<(String, f64)>,
     /// Lo que llevan gastado los ayudantes de IA, de la última vez que se miró
     /// su página.
     pub usage: Vec<(notchi_core::agent_hooks::Helper, notchi_core::usage::Usage)>,
@@ -511,6 +514,7 @@ impl AppState {
             cmds: Vec::new(),
             store_rev: 0,
             closed_text_w: 0.0,
+            liked: None,
             usage: Vec::new(),
             doors: Default::default(),
             rusty_battery: None,

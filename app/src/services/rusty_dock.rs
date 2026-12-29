@@ -15,7 +15,8 @@ use windows::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, WaitForSingleObject, INFINITE, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_A, VK_B, VK_LWIN, VK_N, VK_S,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_A, VK_B, VK_LWIN, VK_MENU, VK_N, VK_S,
+    VK_SHIFT,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY, SW_SHOWNORMAL};
@@ -295,6 +296,31 @@ fn windows_own(panel: Panel) {
         },
         Panel::Button(_) => win_and(Some(VK_A)),
         Panel::Calendar | Panel::Notifications => win_and(Some(VK_N)),
+    }
+}
+
+/// Alt+Mayús+B, el atajo con el que Spotify le da al corazón de lo que suena.
+pub fn like_shortcut() {
+    let press = |vk: VIRTUAL_KEY, up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) },
+                ..Default::default()
+            },
+        },
+    };
+    let keys = [
+        press(VK_MENU, false),
+        press(VK_SHIFT, false),
+        press(VK_B, false),
+        press(VK_B, true),
+        press(VK_SHIFT, true),
+        press(VK_MENU, true),
+    ];
+    unsafe {
+        SendInput(&keys, std::mem::size_of::<INPUT>() as i32);
     }
 }
 

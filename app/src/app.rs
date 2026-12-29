@@ -1434,6 +1434,8 @@ impl App {
                     self.arm_visit();
                 } else if self.over_mic(p) {
                     // Lo atiende la interfaz al soltar, y el notch no se abre.
+                } else if self.over_like(p) {
+                    // Igual, pero el corazón de la canción.
                 } else if !self.expanded && !self.dbl_press {
                     // Un clic sobre el notch cerrado lo abre sin esperar al
                     // retardo; sobre un aviso, en su página (Agua, To-do). La
@@ -3419,6 +3421,11 @@ impl App {
         !self.expanded && self.peek.is_none() && self.hit_at(p).is_some_and(|h| h.id == activities::mic_id())
     }
 
+    /// Si `p` está sobre el corazón del notch cerrado.
+    fn over_like(&self, p: Point) -> bool {
+        !self.expanded && self.peek.is_none() && self.hit_at(p).is_some_and(|h| h.id == activities::like_id())
+    }
+
     /// Si `p` está sobre una parte de la ventana que coge el ratón: todo el
     /// lienzo abierto (margen tolerante), solo el notch cerrado.
     fn hovering_inside(&self, p: Point) -> bool {
@@ -3481,7 +3488,9 @@ impl App {
             self.st.media.is_some(),
             self.peek.as_ref(),
             self.hud.as_ref(),
-            self.st.mascot.is_some() || self.st.visits.showing().is_some() || !self.st.crowd.is_empty(),
+            self.st.mascot.is_some()
+                || self.st.visits.showing().is_some()
+                || (!self.st.crowd.is_empty() && self.st.media.is_none()),
         )
     }
 
@@ -4828,6 +4837,31 @@ impl App {
         } else if let Some(m) = self.microphone() {
             m.press();
         }
+    }
+
+    /// Le da al corazón a lo que suena. Spotify solo lo hace con su atajo
+    /// (Alt+Mayús+B), así que se le trae al frente un instante y se devuelve el
+    /// foco a quien lo tuviera.
+    fn like_track(&mut self) {
+        let Some(m) = self.st.media.as_ref().filter(|m| !m.is_video()) else {
+            return;
+        };
+        let (app_id, title, key) = (m.app_id.clone(), m.title.clone(), m.track_key.clone());
+        self.st.liked = Some((key, clock::mono() + 2.5));
+        if self.simulate {
+            return;
+        }
+        let prev = unsafe { GetForegroundWindow() };
+        crate::shell::show_media_window(&app_id, &title);
+        let prev = prev.0 as isize;
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(180));
+            crate::services::rusty_dock::like_shortcut();
+            std::thread::sleep(std::time::Duration::from_millis(140));
+            unsafe {
+                let _ = SetForegroundWindow(HWND(prev as *mut core::ffi::c_void));
+            }
+        });
     }
 
     /// Lo mismo desde el panel de sonido, que ya lo enseña.
@@ -6965,6 +6999,7 @@ impl App {
                     }
                 }
                 Command::PressMic => self.press_mic(),
+                Command::LikeTrack => self.like_track(),
                 Command::Panel(notchi_core::panels::Do::MicMute(on)) => self.set_mic(on),
                 Command::Panel(what) => {
                     if matches!(what, notchi_core::panels::Do::Tray(..)) {
@@ -7122,7 +7157,10 @@ fn geom_for_mode(m: &Mode, st: &AppState, lifted: bool) -> Geom {
             } else if matches!(m, Mode::Closed) {
                 // Un texto largo (la fecha completa, la hora en 12 h) ensancha
                 // el cerrado (D126, D128); la mascota no.
-                Geom::new(activities::closed_width(st.closed_text_w, activities::closed_side(st)), 30.0, 14.0)
+                // Con ayudantes trabajando, su fila va a la derecha de la
+                // canción: el notch crece lo que ocupan.
+                let crowd = if st.crowd.is_empty() { 0.0 } else { st.crowd.width() + 10.0 };
+                Geom::new(activities::closed_width(st.closed_text_w, activities::closed_side(st)) + crowd, 30.0, 14.0)
             } else {
                 // Con una mascota por ayudante, lo que ocupen.
                 let w = if st.visits.showing().is_some() { 150.0 } else { st.crowd.width() };

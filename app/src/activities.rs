@@ -705,37 +705,55 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
         }
     }
     // La hora (o la fecha y la hora, D126) o, con `closed_music`, lo que
-    // suena, entre la pila y el ecualizador.
-    let text = closed_label(st);
+    // suena en dos líneas: el título arriba y el artista debajo.
     let side = closed_side(st);
-    let box_w = (body.w - 2.0 * side).max(0.0);
-    match st.closed_count() {
-        None => ui.c.text(&text, Rect::new(body.x + side, body.y, box_w, body.h), &closed_style()),
-        Some((what, count)) => {
-            // Las dos juntas, en el centro. La cuenta va con su icono y su
-            // color: "04:59" sola se leería como otra hora.
-            let color = crate::pages::stopclock::accent(what);
-            let left = closed_style().align(crate::gfx::Align::Left);
-            let text_w = ui.c.measure(&text, &left, 10_000.0).0;
-            let count_w = ui.c.measure(&count, &left, 10_000.0).0;
-            let x = body.center().x - (text_w + COUNT_LEAD + count_w) / 2.0;
-            ui.c.text(&text, Rect::new(x, body.y, text_w + 2.0, body.h), &left);
-            let icon = Point::new(x + text_w + COUNT_LEAD - COUNT_GAP - COUNT_ICON / 2.0, cy);
-            ui.c.icon(Icon::Timer, Rect::from_center(icon, COUNT_ICON, COUNT_ICON), color);
-            let at = Rect::new(x + text_w + COUNT_LEAD, body.y, count_w + 2.0, body.h);
-            ui.c.text(&count, at, &left.color(color));
+    let crowd_w = if st.crowd.is_empty() { 0.0 } else { st.crowd.width() + CLOSED_CROWD_GAP };
+    let box_w = (body.w - 2.0 * side - crowd_w).max(0.0);
+    let count = st.closed_count();
+    match (closed_song(st), count) {
+        (Some((title, artist)), None) => {
+            let title_style = TextStyle::new(11.5).weight(Weight::Semibold).color(palette::TEXT).center().tabular();
+            ui.c.text(&title, Rect::new(body.x + side, body.y + 1.0, box_w, 14.0), &title_style);
+            if !artist.is_empty() {
+                let sub = TextStyle::new(9.5).color(palette::TEXT_DIM).center();
+                ui.c.text(&artist, Rect::new(body.x + side, body.y + 15.0, box_w, 12.0), &sub);
+            }
+        }
+        (song, count) => {
+            let text = song.map_or_else(|| closed_label(st), |(title, _)| title);
+            match count {
+                None => ui.c.text(&text, Rect::new(body.x + side, body.y, box_w, body.h), &closed_style()),
+                Some((what, count)) => {
+                    // Las dos juntas, en el centro. La cuenta va con su icono y su
+                    // color: "04:59" sola se leería como otra hora.
+                    let color = crate::pages::stopclock::accent(what);
+                    let left = closed_style().align(crate::gfx::Align::Left);
+                    let text_w = ui.c.measure(&text, &left, 10_000.0).0;
+                    let count_w = ui.c.measure(&count, &left, 10_000.0).0;
+                    let x = body.center().x - (text_w + COUNT_LEAD + count_w) / 2.0;
+                    ui.c.text(&text, Rect::new(x, body.y, text_w + 2.0, body.h), &left);
+                    let icon = Point::new(x + text_w + COUNT_LEAD - COUNT_GAP - COUNT_ICON / 2.0, cy);
+                    ui.c.icon(Icon::Timer, Rect::from_center(icon, COUNT_ICON, COUNT_ICON), color);
+                    let at = Rect::new(x + text_w + COUNT_LEAD, body.y, count_w + 2.0, body.h);
+                    ui.c.text(&count, at, &left.color(color));
+                }
+            }
         }
     }
     // Los puntos de micrófono y cámara van debajo del último dibujo, que sube
     // un poco; si no hay ninguno, en su sitio.
     let dots = st.settings.in_use_dot && st.in_use.any();
-    let bars = closed_bars(st);
-    let up = if dots && (bars.is_some() || st.settings.dnd) { 3.0 } else { 0.0 };
-    if let Some(m) = bars {
-        draw_equalizer(ui, Point::new(body.right() - DOTS_X, cy - up), m.is_playing(), st.now);
+    let crowd_here = !st.crowd.is_empty();
+    let like = closed_like(st) && !crowd_here;
+    let bars = closed_bars(st).filter(|_| !crowd_here && !like).map(|m| m.is_playing());
+    let up = if dots && (bars.is_some() || like || st.settings.dnd) { 3.0 } else { 0.0 };
+    if like {
+        like_button(ui, st, body, cy - up);
+    } else if let Some(playing) = bars {
+        draw_equalizer(ui, Point::new(body.right() - DOTS_X, cy - up), playing, st.now);
     }
     if st.settings.dnd {
-        let x = if bars.is_some() { 19.0 + CLOSED_MOON } else { 19.0 };
+        let x = if bars.is_some() || like { 19.0 + CLOSED_MOON } else { 19.0 };
         let r = Rect::from_center(Point::new(body.right() - x, cy - up), 12.0, 12.0);
         ui.c.icon(Icon::MoonFill, r, palette::TEXT_DIM);
     }
@@ -745,8 +763,12 @@ pub fn draw_closed(ui: &mut Ui, st: &mut AppState, body: Rect) {
         in_use_dots(ui, st, body, y, side);
         mic_button(ui, st, body);
     }
+    // Los ayudantes que trabajan, a la derecha de la canción.
+    if crowd_here {
+        let w = st.crowd.width();
+        crate::crowd::draw(ui, st, body.offset(body.w / 2.0 - w / 2.0 - CLOSED_CROWD_GAP / 2.0, 0.0));
+    }
 }
-
 /// Dónde se pulsa el del micrófono en un notch de cuerpo `body`. Sale de la
 /// forma del cerrado en reposo y no de `body`: ni crecer bajo el puntero ni el
 /// HUD que contesta lo mueven, y otro clic en el mismo punto lo deshace. Por
@@ -776,6 +798,34 @@ fn mic_button(ui: &mut Ui, st: &mut AppState, body: Rect) {
         if ui.button(mic_id(), r).clicked {
             st.cmd(Command::PressMic);
         }
+    }
+}
+
+/// El botón del corazón del notch cerrado.
+pub fn like_id() -> crate::ui::WidgetId {
+    wid("closed.like")
+}
+
+/// Dónde se pulsa el corazón: a la derecha, donde iría el ecualizador.
+pub fn like_zone(st: &AppState, body: Rect) -> Option<Rect> {
+    if !closed_like(st) || !st.crowd.is_empty() {
+        return None;
+    }
+    Some(Rect::from_center(Point::new(body.right() - DOTS_X, body.center().y), 22.0, 22.0))
+}
+
+/// El corazón, lleno mientras dura el aviso de que se le ha dado.
+fn like_button(ui: &mut Ui, st: &mut AppState, body: Rect, cy: f32) {
+    let Some(r) = like_zone(st, body) else { return };
+    let pressed = ui.button(like_id(), r).clicked;
+    let full = st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
+    let glyph = if full { "\u{2665}" } else { "\u{2661}" };
+    let color = if full { palette::RED } else { palette::TEXT_DIM };
+    let style = TextStyle::new(13.0).color(color).center();
+    let at = Rect::from_center(Point::new(r.center().x, cy), r.w, 16.0);
+    ui.c.text(glyph, at, &style);
+    if pressed {
+        st.cmd(Command::LikeTrack);
     }
 }
 
@@ -823,6 +873,8 @@ const CLOSED_BATTERY_X: f32 = 12.5;
 const CLOSED_BATTERY_GAP: f32 = 2.5;
 /// Lo que se aparta la luna de "No molestar" con el ecualizador al lado.
 const CLOSED_MOON: f32 = 17.0;
+/// Lo que se deja entre la canción y las mascotas de los ayudantes.
+const CLOSED_CROWD_GAP: f32 = 10.0;
 /// El ancho de siempre del notch cerrado.
 pub const CLOSED_W: f32 = 150.0;
 
@@ -865,8 +917,8 @@ pub fn closed_side(st: &AppState) -> f32 {
 /// El texto del notch cerrado: lo que suena (con `closed_music`) o la hora o,
 /// con `clock_date`, la fecha y la hora.
 pub fn closed_label(st: &AppState) -> String {
-    if let Some(song) = closed_song(st) {
-        return song;
+    if let Some((title, _)) = closed_song(st) {
+        return title;
     }
     let time = winfmt::time_short(&st.local, st.settings.time_format);
     if st.settings.clock_date {
@@ -879,8 +931,8 @@ pub fn closed_label(st: &AppState) -> String {
 /// Lo más que se lee de una canción en el notch cerrado: más ancho no cabe.
 const CLOSED_SONG_MAX: usize = 26;
 
-/// "Título · artista" de lo que suena, si el notch cerrado lo enseña.
-fn closed_song(st: &AppState) -> Option<String> {
+/// "Título" y "artista" de lo que suena, si el notch cerrado los enseña.
+fn closed_song(st: &AppState) -> Option<(String, String)> {
     if !st.settings.closed_music {
         return None;
     }
@@ -890,12 +942,16 @@ fn closed_song(st: &AppState) -> Option<String> {
         return None;
     }
     let artist = m.artist.trim();
-    let full = if artist.is_empty() {
-        title.to_string()
-    } else {
-        format!("{title} · {artist}")
-    };
-    Some(shorten(&full, CLOSED_SONG_MAX))
+    Some((shorten(title, CLOSED_SONG_MAX), shorten(artist, CLOSED_SONG_MAX)))
+}
+
+/// Si lo que suena es Spotify y se le puede dar al corazón.
+fn closed_like(st: &AppState) -> bool {
+    st.settings.closed_music
+        && st
+            .media
+            .as_ref()
+            .is_some_and(|m| !m.is_video() && m.app_name.eq_ignore_ascii_case("spotify"))
 }
 
 /// `s` en una línea, cortada por palabras y con puntos suspensivos si no cabe.
@@ -921,7 +977,11 @@ const COUNT_LEAD: f32 = 8.0 + COUNT_ICON + COUNT_GAP;
 /// mismo: con una cuenta en marcha no cambia a cada segundo.
 pub fn closed_text_w(ui: &mut Ui, st: &AppState) -> f32 {
     let mut w = |s: &str| ui.c.measure(s, &closed_style(), 10_000.0).0;
-    w(&closed_label(st)) + st.closed_count().map_or(0.0, |(_, c)| COUNT_LEAD + w(&c))
+    let text = match closed_song(st) {
+        Some((title, artist)) => w(&title).max(if artist.is_empty() { 0.0 } else { w(&artist) }),
+        None => w(&closed_label(st)),
+    };
+    text + st.closed_count().map_or(0.0, |(_, c)| COUNT_LEAD + w(&c))
 }
 
 pub fn closed_style() -> TextStyle {
@@ -1008,7 +1068,8 @@ mod tests {
             other => panic!("{other:?}"),
         };
         play(r#"{"media":{"title":"Canción","artist":"Artista","art":"square"}}"#, &mut st);
-        assert_eq!(closed_label(&st), "Canción · Artista");
+        assert_eq!(closed_label(&st), "Canción");
+        assert_eq!(closed_song(&st).map(|(_, a)| a).unwrap_or_default(), "Artista");
         st.settings.closed_music = false;
         assert_eq!(closed_label(&st), clock, "apagado, la hora");
         st.settings.closed_music = true;
