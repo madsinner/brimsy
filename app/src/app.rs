@@ -8784,7 +8784,15 @@ mod tests {
         let mut new = Settings::default();
         new.pages.music = false;
         new.equalizer = false;
+        new.closed_cover = false;
+        new.closed_music = false;
         assert!(settings_effects(&old, &new, PageKind::Pomodoro).media_off);
+        new.closed_music = true;
+        assert!(
+            !settings_effects(&old, &new, PageKind::Pomodoro).media_off,
+            "el título de la canción sigue necesitando los medios"
+        );
+        new.closed_music = false;
         new.equalizer = true;
         assert!(
             !settings_effects(&old, &new, PageKind::Pomodoro).media_off,

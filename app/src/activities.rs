@@ -991,7 +991,6 @@ mod tests {
         assert_eq!(closed_side(&st), CLOSED_VIDEO_SIDE, "la carátula de la canción");
         st.settings.closed_cover = false;
         assert_eq!(closed_side(&st), CLOSED_SIDE, "apagada, la pila");
-        st.settings.closed_cover = true;
         st.settings.dnd = true;
         assert_eq!(closed_side(&st), CLOSED_SIDE, "sin ecualizador, la luna va en su sitio");
         st.settings.equalizer = true;
