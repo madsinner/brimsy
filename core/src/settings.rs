@@ -1242,11 +1242,11 @@ pub struct Settings {
     pub media_keys: bool,
     /// La carátula de la canción que suena, en el sitio de la batería del
     /// notch cerrado, como la miniatura de un vídeo.
-    #[serde(deserialize_with = "or_bool::<_, true>")]
+    #[serde(deserialize_with = "or_bool::<_, false>")]
     pub closed_cover: bool,
     /// El título de lo que suena en el centro del notch cerrado, en vez de la
     /// hora o la fecha.
-    #[serde(deserialize_with = "or_bool::<_, true>")]
+    #[serde(deserialize_with = "or_bool::<_, false>")]
     pub closed_music: bool,
     /// El anillo de la batería del PC en el notch cerrado.
     #[serde(deserialize_with = "lenient")]
@@ -1417,8 +1417,8 @@ impl Default for Settings {
             spotify_cdp: true,
             spotify_launch: false,
             media_keys: true,
-            closed_cover: true,
-            closed_music: true,
+            closed_cover: false,
+            closed_music: false,
             closed_battery: ClosedBattery::Always,
             battery_style: BatteryStyle::Block,
             taskbar_row: false,
@@ -2079,10 +2079,13 @@ b	c"
         s.pages.music = false;
         assert!(needs(&s).media && !needs(&s).lyrics, "sin Música con el ecualizador");
         s.equalizer = false;
-        assert!(needs(&s).media, "la carátula y el título sí arrancan los medios");
-        s.closed_cover = false;
-        s.closed_music = false;
         assert!(!needs(&s).media, "la miniatura sola no arranca los medios");
+        s.closed_music = true;
+        assert!(needs(&s).media, "el título de la canción arranca los medios");
+        s.closed_music = false;
+        s.closed_cover = true;
+        assert!(needs(&s).media, "la carátula arranca los medios");
+        s.closed_cover = false;
         assert!(s.video_thumb);
         let mut k = Settings::default();
         k.huds.caps_lock = false;

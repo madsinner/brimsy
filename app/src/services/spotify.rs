@@ -62,7 +62,6 @@ impl SpotifyService {
             .ok();
         Self { stop, join }
     }
-
 }
 
 impl Drop for SpotifyService {
@@ -131,7 +130,10 @@ fn poll() -> Option<State> {
     let value = eval(STATE_JS, 1500)?;
     let v: Value = serde_json::from_str(&value).ok()?;
     if !v.get("ok").and_then(Value::as_bool).unwrap_or(false) {
-        return Some(State { liked: None, title: v.get("title").and_then(Value::as_str).unwrap_or("").to_string() });
+        return Some(State {
+            liked: None,
+            title: v.get("title").and_then(Value::as_str).unwrap_or("").to_string(),
+        });
     }
     let liked = match v.get("checked").and_then(Value::as_str) {
         Some("true") => Some(true),
@@ -195,7 +197,11 @@ fn connect() -> Option<TcpStream> {
 }
 
 fn eval(js: &str, timeout_ms: u64) -> Option<String> {
-    let r = command("Runtime.evaluate", json!({"expression": js, "returnByValue": true, "awaitPromise": true}), timeout_ms)?;
+    let r = command(
+        "Runtime.evaluate",
+        json!({"expression": js, "returnByValue": true, "awaitPromise": true}),
+        timeout_ms,
+    )?;
     r.get("result")?.get("value")?.as_str().map(str::to_string)
 }
 
@@ -219,7 +225,8 @@ fn command(method: &str, params: Value, timeout_ms: u64) -> Option<Value> {
 /// `webSocketDebuggerUrl` de la página de Spotify (`/json`).
 fn page_ws() -> Option<String> {
     let mut s = connect()?;
-    s.write_all(b"GET /json HTTP/1.1\r\nHost: 127.0.0.1:9222\r\nConnection: close\r\n\r\n").ok()?;
+    s.write_all(b"GET /json HTTP/1.1\r\nHost: 127.0.0.1:9222\r\nConnection: close\r\n\r\n")
+        .ok()?;
     // La respuesta trae Content-Length; el servidor no cierra la conexión.
     let mut head = Vec::new();
     let mut b = [0u8; 1];
@@ -257,7 +264,9 @@ struct Ws {
 impl Ws {
     fn open(path: &str) -> Option<Self> {
         let mut s = connect()?;
-        let key = b64(&[0x5a, 0x11, 0x7e, 0x33, 0x9c, 0x42, 0x08, 0xd5, 0x61, 0xaa, 0x2f, 0x74, 0xe9, 0x10, 0x83, 0xc6]);
+        let key = b64(&[
+            0x5a, 0x11, 0x7e, 0x33, 0x9c, 0x42, 0x08, 0xd5, 0x61, 0xaa, 0x2f, 0x74, 0xe9, 0x10, 0x83, 0xc6,
+        ]);
         let req = format!(
             "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
         );
@@ -336,7 +345,11 @@ fn b64(bytes: &[u8]) -> String {
         let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
         out.push(T[(b[0] >> 2) as usize] as char);
         out.push(T[(((b[0] & 3) << 4) | (b[1] >> 4)) as usize] as char);
-        out.push(if chunk.len() > 1 { T[(((b[1] & 15) << 2) | (b[2] >> 6)) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            T[(((b[1] & 15) << 2) | (b[2] >> 6)) as usize] as char
+        } else {
+            '='
+        });
         out.push(if chunk.len() > 2 { T[(b[2] & 63) as usize] as char } else { '=' });
     }
     out

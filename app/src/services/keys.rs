@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 use windows::core::{HSTRING, PCWSTR};
-use windows::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Globalization::{GetLocaleInfoEx, LCIDToLocaleName, LOCALE_SENGLISHLANGUAGENAME, LOCALE_SLOCALIZEDLANGUAGENAME};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
@@ -157,12 +157,16 @@ fn spotify_window() -> Option<HWND> {
         }
         BOOL(1)
     }
-    let mut f = Find { pids, widget: 0, fallback: 0 };
+    let mut f = Find {
+        pids,
+        widget: 0,
+        fallback: 0,
+    };
     unsafe {
         let _ = EnumWindows(Some(cb), LPARAM(&mut f as *mut Find as isize));
     }
     let h = if f.widget != 0 { f.widget } else { f.fallback };
-    (h != 0).then(|| HWND(h as *mut core::ffi::c_void))
+    (h != 0).then_some(HWND(h as *mut core::ffi::c_void))
 }
 pub fn set_aside_keys(mut keys: impl Iterator<Item = i32>) {
     for slot in &ASIDE {

@@ -287,8 +287,7 @@ pub fn draw(ui: &mut Ui, st: &mut AppState, body: Rect, lyrics_mode: bool) {
     // --- me gusta: el corazón de Spotify, a la derecha de siguiente, con la
     // misma píldora y el mismo hueco que el botón de las letras.
     if !video && covered <= 0.02 && m.app_name.eq_ignore_ascii_case("spotify") {
-        let full = st.spotify.liked == Some(true)
-            || st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
+        let full = st.spotify.liked == Some(true) || st.liked.as_ref().is_some_and(|(_, until)| crate::clock::mono() < *until);
         let style = if full {
             PillStyle::UtilityAccent(palette::RED)
         } else {
